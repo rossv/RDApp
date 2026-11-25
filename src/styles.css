@@ -741,6 +741,82 @@ input[aria-invalid='true'] {
 .calculation-details {
   margin-top: 12px;
 }
+.live-math {
+  margin-top: 16px;
+  overflow: hidden;
+}
+.live-math > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 20px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.live-math > summary::-webkit-details-marker {
+  display: none;
+}
+.live-math[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+.live-math[open] > summary svg {
+  transform: rotate(180deg);
+}
+.live-math-body {
+  padding: 14px 20px 18px;
+}
+.math-basis,
+.math-footnote {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.math-rows {
+  margin: 14px 0;
+}
+.math-row + .math-row {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.math-row dt {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+.math-row dd {
+  margin: 0;
+}
+.math-rule {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.math-equation {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  padding: 9px 10px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.math-answer {
+  color: var(--accent);
+}
+.math-answer strong {
+  font-weight: 600;
+}
 .calculation-details > summary {
   list-style: none;
   cursor: pointer;

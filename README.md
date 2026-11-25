@@ -32,6 +32,7 @@ Open the preview URL, wait for **Offline ready**, then test reloading with the s
 - Automatic matching of feeding rate and whole Prosource NoCarb packet count.
 - Rates in 5 mL/hr steps; custom rate and packet overrides.
 - Calories, protein, carbohydrate, formula volume, and formula free water.
+- An expandable live math breakdown showing the equation, substituted values, and result for every daily total.
 - A copyable documentation summary, including the actual rounded rate.
 - A searchable formulary reference with all calculation inputs visible.
 - Weight, height, and volume converters; favorites; light/dark themes.
@@ -65,6 +66,8 @@ formula free water = volume / 1,000 × water mL/L
 ```
 
 The results panel displays up to one decimal place. The copyable summary uses whole numbers. Target comparisons use the unrounded totals. The unit converter precision preference applies only to unit converters.
+
+The **Live math** panel opens with a complete regimen and updates when the formula, rate, hours, or packet count changes. It displays up to 12 significant digits, marks display rounding with `≈`, and retains the calculation engine's full precision for range checks. Collapse it to reduce screen space.
 
 Example: Vital 1.5 Cal at 55 mL/hr for 24 hours plus one Prosource packet supplies 1,320 mL formula, 2,040 kcal, 104.1 g protein, 246.84 g carbohydrate, and 1,008.48 mL formula free water. The **Load Vital 1.5 example** button loads this custom plan. For the same 2,000–2,200 kcal and 80–120 g protein targets, automatic matching selects 60 mL/hr without Prosource, following the fewest-packets rule.
 

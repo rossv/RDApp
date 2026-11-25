@@ -3,6 +3,7 @@ import type { ClipboardEvent, KeyboardEvent } from 'react'
 import { AlertCircle, Check, ChevronDown, Copy, Droplets, Info, RotateCcw } from 'lucide-react'
 import { formulas, prosource } from '../data/formulary'
 import { useFieldNavigation } from '../hooks/useFieldNavigation'
+import { CalculationBreakdown } from './CalculationBreakdown'
 import { parseRangeEntry } from '../lib/range-entry'
 import {
   calculateTotals,
@@ -610,6 +611,14 @@ export function FeedingPlanner({
               {clipboardMessage}
             </p>
           </section>
+          {totals && formula && (
+            <CalculationBreakdown
+              formula={formula}
+              rate={rate}
+              hours={duration}
+              packets={packets}
+            />
+          )}
           <details className="calculation-details">
             <summary>
               Calculation details
