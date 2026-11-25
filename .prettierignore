@@ -1,0 +1,6 @@
+node_modules
+dist
+artifacts
+.codex-attachments
+package-lock.json
+public/icons
