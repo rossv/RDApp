@@ -26,11 +26,13 @@ Open the preview URL, wait for **Offline ready**, then test reloading with the s
 
 ## Included
 
+- Two calculator tabs: **Meet targets** and **Calculate provision**.
 - Daily calorie and protein target ranges.
 - Eleven adult enteral formulas with manufacturer nutrition references.
 - Feeding duration up to 24 hours per day, including fractional hours.
 - Automatic matching of feeding rate and whole Prosource NoCarb packet count.
 - Rates in 5 mL/hr steps; custom rate and packet overrides.
+- Direct provision calculations from formula, rate, hours, and Prosource packets, without targets.
 - Calories, protein, carbohydrate, formula volume, and formula free water.
 - An expandable live math breakdown showing the equation, substituted values, and result for every daily total.
 - A copyable documentation summary, including the actual rounded rate.
@@ -40,12 +42,21 @@ Open the preview URL, wait for **Offline ready**, then test reloading with the s
 
 ## Calculation rules
 
+### Calculator modes
+
+**Meet targets** suggests a feeding rate and Prosource count from daily calorie and protein ranges. Its **Custom** option lets you compare a manual regimen against those ranges.
+
+**Calculate provision** takes a formula, rate, hours per day, and whole Prosource packet count. It calculates daily nutrients directly, without requiring or comparing targets. The same live math and copyable regimen are available in both tabs. Rates use 5 mL/hr steps in both modes; enter zero packets for formula alone.
+
+Formula and hours are shared between tabs. Targets and each mode's manual rate and packet inputs remain in memory while switching. On the first switch to Calculate provision, a completed regimen seeds its inputs; subsequent switches preserve manual edits. **New calculation** clears both modes and keeps the selected tab. Reloading clears all calculation inputs. Arrow keys, Home, and End switch the mode tabs with a keyboard.
+
 ### Fast entry
 
 - Valid input advances to the next field after a one-second pause. Use the visible **Auto-advance** switch to disable it; the choice is saved on the device.
 - **Enter** advances immediately; **Shift+Enter** moves back. Tab and Shift+Tab retain native behavior. Clicking another control or leaving the window cancels pending auto-advance.
 - Paste a full range into a minimum field (for example, `2,000–2,200 kcal/day` or `80–120 g`) to populate both ends and advance to the next range.
 - Formula and duration follow the target fields. Existing numeric values select on focus for quick replacement.
+- Calculate provision skips the target fields: formula → hours → rate → packets → copy.
 - **Ctrl+Enter** / **Cmd+Enter** copies the completed regimen. **New calculation** clears inputs and focuses the first field.
 - The results remain visible beside the form on desktop and follow it on phones.
 

@@ -429,10 +429,21 @@ export function App() {
         )}
         {modal === 'help' && (
           <div className="help-content">
+            <h3>Two calculation modes</h3>
+            <p>
+              Use <strong>Meet targets</strong> to suggest a rate and packet count from calorie and
+              protein ranges. Use <strong>Calculate provision</strong> to enter a formula, rate,
+              hours, and Prosource packets and see daily totals without targets.
+            </p>
+            <p>
+              Formula and hours carry between tabs. Your targets and manual entries stay in memory
+              when switching. The first switch to Calculate provision copies a completed regimen so
+              you can adjust it.
+            </p>
             <h3>Fast entry</h3>
             <p>
               Type a value and pause for one second to advance. Enter advances immediately;
-              Shift+Enter moves back. Turn off auto-advance in Preferences or above the targets.
+              Shift+Enter moves back. Turn off auto-advance in Preferences or above the inputs.
             </p>
             <p>
               Paste a complete range such as <strong>2000–2200</strong> or <strong>80–120 g</strong>{' '}

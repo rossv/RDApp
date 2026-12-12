@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
-import { AlertCircle, Check, ChevronDown, Copy, Droplets, Info, RotateCcw } from 'lucide-react'
+import {
+  AlertCircle,
+  Calculator,
+  Check,
+  ChevronDown,
+  Copy,
+  Droplets,
+  Info,
+  RotateCcw,
+  Target,
+} from 'lucide-react'
 import { formulas, prosource } from '../data/formulary'
 import { useFieldNavigation } from '../hooks/useFieldNavigation'
 import { CalculationBreakdown } from './CalculationBreakdown'
@@ -18,6 +28,17 @@ import type { Targets } from '../lib/feeding'
 
 type TargetFields = Record<keyof Targets, string>
 type Field = keyof Targets | 'formula' | 'hours' | 'rate' | 'packets' | 'copy'
+type Workflow = 'targets' | 'provision'
+type DeliveryFields = { rate: string; packets: string }
+const workflows = [
+  { id: 'targets', label: 'Meet targets', description: 'Suggest rate & packets', icon: Target },
+  {
+    id: 'provision',
+    label: 'Calculate provision',
+    description: 'Enter rate & packets',
+    icon: Calculator,
+  },
+] as const
 const emptyTargets: TargetFields = { kcalMin: '', kcalMax: '', proteinMin: '', proteinMax: '' }
 const automaticOrder: readonly Field[] = [
   'kcalMin',
@@ -39,6 +60,7 @@ const customOrder: readonly Field[] = [
   'packets',
   'copy',
 ]
+const provisionOrder: readonly Field[] = ['formula', 'hours', 'rate', 'packets', 'copy']
 const targetRows = [
   {
     label: 'Calories',
@@ -77,12 +99,21 @@ export function FeedingPlanner({
 }) {
   const [fields, setFields] = useState<TargetFields>(emptyTargets)
   const [hours, setHours] = useState('24')
+  const [workflow, setWorkflow] = useState<Workflow>('targets')
+  const [provision, setProvision] = useState<DeliveryFields | null>(null)
   const [mode, setMode] = useState<'auto' | 'custom'>('auto')
   const [customRate, setCustomRate] = useState('')
   const [customPackets, setCustomPackets] = useState('0')
   const [clipboardMessage, setClipboardMessage] = useState('')
   const [copiedText, setCopiedText] = useState('')
-  const entry = useFieldNavigation(mode === 'auto' ? automaticOrder : customOrder, autoAdvance)
+  const isProvision = workflow === 'provision'
+  const manual = isProvision || mode === 'custom'
+  const rateInput = isProvision ? (provision?.rate ?? '') : customRate
+  const packetsInput = isProvision ? (provision?.packets ?? '0') : customPackets
+  const entry = useFieldNavigation(
+    isProvision ? provisionOrder : mode === 'auto' ? automaticOrder : customOrder,
+    autoAdvance,
+  )
   const formula = formulas.find((item) => item.id === formulaId)
   const targets: Targets = {
     kcalMin: readNumber(fields.kcalMin),
@@ -92,21 +123,26 @@ export function FeedingPlanner({
   }
   const duration = readNumber(hours)
   const targetsValid = validTargets(targets)
-  const auto = formula && targetsValid ? suggestRegimen(formula, targets, duration) : null
-  const rate = mode === 'auto' ? (auto?.rate ?? NaN) : readNumber(customRate)
-  const packets = mode === 'auto' ? (auto?.packets ?? NaN) : readNumber(customPackets)
+  const auto =
+    !isProvision && formula && targetsValid ? suggestRegimen(formula, targets, duration) : null
+  const rate = manual ? readNumber(rateInput) : (auto?.rate ?? NaN)
+  const packets = manual ? readNumber(packetsInput) : (auto?.packets ?? NaN)
+  const rateValid = Number.isFinite(rate) && rate > 0 && Number.isInteger(rate / 5)
+  const packetsValid = Number.isSafeInteger(packets) && packets >= 0
   const ready = Boolean(
-    formula && targetsValid && validSchedule(duration, mode === 'auto' ? 0 : packets),
+    formula && (isProvision || targetsValid) && validSchedule(duration, manual ? packets : 0),
   )
   const totals = formula && ready ? calculateTotals(formula, rate, duration, packets) : null
   const summary = formula && totals ? regimenText(formula, rate, duration, packets, totals) : ''
-  const kcalStatus = totals ? rangeStatus(totals.kcal, targets.kcalMin, targets.kcalMax) : null
-  const proteinStatus = totals
-    ? rangeStatus(totals.protein, targets.proteinMin, targets.proteinMax)
-    : null
+  const kcalStatus =
+    totals && !isProvision ? rangeStatus(totals.kcal, targets.kcalMin, targets.kcalMax) : null
+  const proteinStatus =
+    totals && !isProvision
+      ? rangeStatus(totals.protein, targets.proteinMin, targets.proteinMax)
+      : null
   const withinBoth = kcalStatus === 'within' && proteinStatus === 'within'
-  const unsupported = ready && mode === 'auto' && !matchingIsSupported(targets)
-  const noMatch = ready && mode === 'auto' && !auto
+  const unsupported = !manual && ready && !matchingIsSupported(targets)
+  const noMatch = !manual && ready && !auto
   const numericFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 })
 
   useEffect(() => {
@@ -116,7 +152,7 @@ export function FeedingPlanner({
       window.matchMedia('(pointer: fine)').matches &&
       Object.values(fields).every((value) => !value)
     ) {
-      const frame = requestAnimationFrame(() => entry.focus('kcalMin'))
+      const frame = requestAnimationFrame(() => entry.focus(isProvision ? 'formula' : 'kcalMin'))
       return () => cancelAnimationFrame(frame)
     }
   }, [active])
@@ -154,19 +190,24 @@ export function FeedingPlanner({
     setMode('auto')
     setCustomRate('')
     setCustomPackets('0')
+    setProvision(null)
     onFormulaChange('')
     setClipboardMessage('')
     setCopiedText('')
-    requestAnimationFrame(() => entry.focus('kcalMin'))
+    requestAnimationFrame(() => entry.focus(isProvision ? 'formula' : 'kcalMin'))
   }
   function example() {
     entry.cancel()
-    setFields({ kcalMin: '2000', kcalMax: '2200', proteinMin: '80', proteinMax: '120' })
+    if (isProvision) {
+      setProvision({ rate: '55', packets: '1' })
+    } else {
+      setFields({ kcalMin: '2000', kcalMax: '2200', proteinMin: '80', proteinMax: '120' })
+      setMode('custom')
+      setCustomRate('55')
+      setCustomPackets('1')
+    }
     setHours('24')
     onFormulaChange('vital-1.5')
-    setMode('custom')
-    setCustomRate('55')
-    setCustomPackets('1')
     setClipboardMessage('')
   }
   function changeMode(next: 'auto' | 'custom') {
@@ -178,6 +219,43 @@ export function FeedingPlanner({
     setMode(next)
     setClipboardMessage('')
     if (next === 'custom') requestAnimationFrame(() => entry.focus('rate'))
+  }
+  function changeWorkflow(next: Workflow) {
+    if (next === workflow) return
+    entry.cancel()
+    // Seed the first provision draft from a completed plan. Later switches keep edits.
+    if (next === 'provision' && provision === null) {
+      setProvision({ rate: totals ? String(rate) : '', packets: totals ? String(packets) : '0' })
+    }
+    setWorkflow(next)
+    setClipboardMessage('')
+  }
+  function workflowKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: Workflow) {
+    let next: Workflow
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      next = current === 'targets' ? 'provision' : 'targets'
+    } else if (event.key === 'Home') {
+      next = 'targets'
+    } else if (event.key === 'End') {
+      next = 'provision'
+    } else return
+    event.preventDefault()
+    changeWorkflow(next)
+    document.getElementById(`workflow-tab-${next}`)?.focus()
+  }
+  function setRate(value: string) {
+    if (isProvision) setProvision({ rate: value, packets: packetsInput })
+    else setCustomRate(value)
+    setClipboardMessage('')
+    const parsed = readNumber(value)
+    entry.queue('rate', !value.endsWith('.') && parsed > 0 && Number.isInteger(parsed / 5))
+  }
+  function setPackets(value: string) {
+    if (isProvision) setProvision({ rate: rateInput, packets: value })
+    else setCustomPackets(value)
+    setClipboardMessage('')
+    const parsed = readNumber(value)
+    entry.queue('packets', !value.endsWith('.') && Number.isSafeInteger(parsed) && parsed >= 0)
   }
   async function copy() {
     entry.cancel()
@@ -210,10 +288,37 @@ export function FeedingPlanner({
           New calculation
         </button>
       </div>
-      <div className="planner-grid">
+      <div className="workflow-tabs" role="tablist" aria-label="Calculation mode">
+        {workflows.map((item) => (
+          <button
+            key={item.id}
+            id={`workflow-tab-${item.id}`}
+            type="button"
+            role="tab"
+            aria-label={item.label}
+            aria-selected={workflow === item.id}
+            aria-controls="feeding-workflow-panel"
+            tabIndex={workflow === item.id ? 0 : -1}
+            onClick={() => changeWorkflow(item.id)}
+            onKeyDown={(event) => workflowKeyDown(event, item.id)}
+          >
+            <item.icon size={19} aria-hidden="true" />
+            <span>
+              <strong>{item.label}</strong>
+              <span>{item.description}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div
+        className="planner-grid"
+        id="feeding-workflow-panel"
+        role="tabpanel"
+        aria-labelledby={`workflow-tab-${workflow}`}
+      >
         <section className="plan-inputs panel" aria-labelledby="plan-inputs-title">
           <div className="panel-heading">
-            <h2 id="plan-inputs-title">Targets & delivery</h2>
+            <h2 id="plan-inputs-title">{isProvision ? 'Delivery inputs' : 'Targets & delivery'}</h2>
             <label
               className="checkbox-control auto-advance-toggle"
               title="Move to the next field after a valid value and a one-second pause. Enter advances immediately."
@@ -230,59 +335,61 @@ export function FeedingPlanner({
             </label>
           </div>
           <div className="plan-form">
-            <fieldset className="plan-fieldset">
-              <legend>Daily targets</legend>
-              <div className="target-column-labels" aria-hidden="true">
-                <span />
-                <span>Minimum</span>
-                <span>Maximum</span>
-              </div>
-              {targetRows.map((row) => (
-                <div className="target-row" key={row.min}>
-                  <div className="target-label">
-                    <strong>{row.label}</strong>
-                    <span>{row.unit}</span>
-                  </div>
-                  {([row.min, row.max] as const).map((key, index) => (
-                    <input
-                      key={key}
-                      ref={entry.register(key)}
-                      id={key}
-                      aria-label={index === 0 ? row.minLabel : row.maxLabel}
-                      type="text"
-                      inputMode="decimal"
-                      enterKeyHint="next"
-                      autoComplete="off"
-                      placeholder={index === 0 ? 'Min' : 'Max'}
-                      value={fields[key]}
-                      onChange={(event) => setTarget(key, event.target.value)}
-                      onKeyDown={(event) =>
-                        entry.onKeyDown(event, key, targetValid(key, fields[key]))
-                      }
-                      onBlur={entry.cancel}
-                      onFocus={(event) => event.currentTarget.select()}
-                      onPaste={
-                        index === 0 ? (event) => pasteRange(event, row.min, row.max) : undefined
-                      }
-                      aria-invalid={Boolean(fields[key]) && !targetValid(key, fields[key])}
-                      aria-describedby="targets-help"
-                    />
-                  ))}
+            {!isProvision && (
+              <fieldset className="plan-fieldset">
+                <legend>Daily targets</legend>
+                <div className="target-column-labels" aria-hidden="true">
+                  <span />
+                  <span>Minimum</span>
+                  <span>Maximum</span>
                 </div>
-              ))}
-              <p
-                id="targets-help"
-                className={
-                  Object.values(fields).every(Boolean) && !targetsValid
-                    ? 'field-error'
-                    : 'field-hint'
-                }
-              >
-                {Object.values(fields).every(Boolean) && !targetsValid
-                  ? 'Enter positive values with minimum ≤ maximum.'
-                  : 'Enter to advance. Paste a range into either minimum field.'}
-              </p>
-            </fieldset>
+                {targetRows.map((row) => (
+                  <div className="target-row" key={row.min}>
+                    <div className="target-label">
+                      <strong>{row.label}</strong>
+                      <span>{row.unit}</span>
+                    </div>
+                    {([row.min, row.max] as const).map((key, index) => (
+                      <input
+                        key={key}
+                        ref={entry.register(key)}
+                        id={key}
+                        aria-label={index === 0 ? row.minLabel : row.maxLabel}
+                        type="text"
+                        inputMode="decimal"
+                        enterKeyHint="next"
+                        autoComplete="off"
+                        placeholder={index === 0 ? 'Min' : 'Max'}
+                        value={fields[key]}
+                        onChange={(event) => setTarget(key, event.target.value)}
+                        onKeyDown={(event) =>
+                          entry.onKeyDown(event, key, targetValid(key, fields[key]))
+                        }
+                        onBlur={entry.cancel}
+                        onFocus={(event) => event.currentTarget.select()}
+                        onPaste={
+                          index === 0 ? (event) => pasteRange(event, row.min, row.max) : undefined
+                        }
+                        aria-invalid={Boolean(fields[key]) && !targetValid(key, fields[key])}
+                        aria-describedby="targets-help"
+                      />
+                    ))}
+                  </div>
+                ))}
+                <p
+                  id="targets-help"
+                  className={
+                    Object.values(fields).every(Boolean) && !targetsValid
+                      ? 'field-error'
+                      : 'field-hint'
+                  }
+                >
+                  {Object.values(fields).every(Boolean) && !targetsValid
+                    ? 'Enter positive values with minimum ≤ maximum.'
+                    : 'Enter to advance. Paste a range into either minimum field.'}
+                </p>
+              </fieldset>
+            )}
 
             <fieldset className="plan-fieldset">
               <legend>Formula & schedule</legend>
@@ -362,25 +469,27 @@ export function FeedingPlanner({
 
             <fieldset className="plan-fieldset">
               <legend>Rate & Prosource</legend>
-              <div className="segmented-control">
-                <button
-                  type="button"
-                  aria-pressed={mode === 'auto'}
-                  className={mode === 'auto' ? 'active' : ''}
-                  onClick={() => changeMode('auto')}
-                >
-                  Automatic
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={mode === 'custom'}
-                  className={mode === 'custom' ? 'active' : ''}
-                  onClick={() => changeMode('custom')}
-                >
-                  Custom
-                </button>
-              </div>
-              {mode === 'auto' ? (
+              {!isProvision && (
+                <div className="segmented-control" aria-label="Rate and packet selection">
+                  <button
+                    type="button"
+                    aria-pressed={mode === 'auto'}
+                    className={mode === 'auto' ? 'active' : ''}
+                    onClick={() => changeMode('auto')}
+                  >
+                    Automatic
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={mode === 'custom'}
+                    className={mode === 'custom' ? 'active' : ''}
+                    onClick={() => changeMode('custom')}
+                  >
+                    Custom
+                  </button>
+                </div>
+              )}
+              {!manual ? (
                 <p className="field-hint">5 mL/hr steps. Fewest packets that meet both ranges.</p>
               ) : (
                 <div className="custom-plan-inputs">
@@ -397,20 +506,14 @@ export function FeedingPlanner({
                         inputMode="numeric"
                         enterKeyHint="next"
                         autoComplete="off"
-                        value={customRate}
+                        value={rateInput}
                         placeholder="55"
-                        onChange={(event) => {
-                          setCustomRate(event.target.value)
-                          setClipboardMessage('')
-                          const value = readNumber(event.target.value)
-                          entry.queue('rate', value > 0 && Number.isInteger(value / 5))
-                        }}
-                        onKeyDown={(event) =>
-                          entry.onKeyDown(event, 'rate', rate > 0 && Number.isInteger(rate / 5))
-                        }
+                        onChange={(event) => setRate(event.target.value)}
+                        onKeyDown={(event) => entry.onKeyDown(event, 'rate', rateValid)}
                         onBlur={entry.cancel}
                         onFocus={(event) => event.currentTarget.select()}
                         aria-describedby="custom-help"
+                        aria-invalid={Boolean(rateInput) && !rateValid}
                       />
                       <span>mL/hr</span>
                     </div>
@@ -428,23 +531,13 @@ export function FeedingPlanner({
                         inputMode="numeric"
                         enterKeyHint="done"
                         autoComplete="off"
-                        value={customPackets}
-                        onChange={(event) => {
-                          setCustomPackets(event.target.value)
-                          setClipboardMessage('')
-                          const value = readNumber(event.target.value)
-                          entry.queue('packets', Number.isSafeInteger(value) && value >= 0)
-                        }}
-                        onKeyDown={(event) =>
-                          entry.onKeyDown(
-                            event,
-                            'packets',
-                            Number.isSafeInteger(packets) && packets >= 0,
-                          )
-                        }
+                        value={packetsInput}
+                        onChange={(event) => setPackets(event.target.value)}
+                        onKeyDown={(event) => entry.onKeyDown(event, 'packets', packetsValid)}
                         onBlur={entry.cancel}
                         onFocus={(event) => event.currentTarget.select()}
                         aria-describedby="custom-help"
+                        aria-invalid={Boolean(packetsInput) && !packetsValid}
                       />
                       <span>pkt/day</span>
                     </div>
@@ -452,16 +545,12 @@ export function FeedingPlanner({
                   <p
                     id="custom-help"
                     className={
-                      customRate &&
-                      (!Number.isInteger(rate / 5) ||
-                        rate <= 0 ||
-                        !validSchedule(duration, packets))
+                      (rateInput && !rateValid) || (packetsInput && !packetsValid)
                         ? 'field-error'
                         : 'field-hint'
                     }
                   >
-                    {customRate &&
-                    (!Number.isInteger(rate / 5) || rate <= 0 || !validSchedule(duration, packets))
+                    {(rateInput && !rateValid) || (packetsInput && !packetsValid)
                       ? 'Rate must end in 0 or 5. Packets must be a whole number ≥ 0.'
                       : 'Rates use 5 mL/hr steps. Packets use whole numbers.'}
                   </p>
@@ -478,7 +567,7 @@ export function FeedingPlanner({
         <div className="plan-results-column">
           <section className="regimen-result panel" aria-labelledby="result-title">
             <div className="panel-heading">
-              <h2 id="result-title">Daily regimen</h2>
+              <h2 id="result-title">{isProvision ? 'Daily provision' : 'Daily regimen'}</h2>
               <button
                 ref={entry.register('copy')}
                 className="primary-button"
@@ -510,12 +599,14 @@ export function FeedingPlanner({
                     </span>
                   </div>
                 </div>
-                <div className={`plan-status ${withinBoth ? 'within' : 'outside'}`} role="status">
-                  {withinBoth ? <Check size={16} /> : <AlertCircle size={16} />}
-                  <span>
-                    {withinBoth ? 'Both target ranges met' : 'Custom plan outside target range'}
-                  </span>
-                </div>
+                {!isProvision && (
+                  <div className={`plan-status ${withinBoth ? 'within' : 'outside'}`} role="status">
+                    {withinBoth ? <Check size={16} /> : <AlertCircle size={16} />}
+                    <span>
+                      {withinBoth ? 'Both target ranges met' : 'Custom plan outside target range'}
+                    </span>
+                  </div>
+                )}
                 <div className="nutrient-grid">
                   <div className="nutrient-stat primary-stat">
                     <span>Calories</span>
@@ -523,14 +614,16 @@ export function FeedingPlanner({
                       {numericFormat.format(totals.kcal)}
                       <small>kcal</small>
                     </strong>
-                    <span className={`range-status ${kcalStatus}`}>
-                      {kcalStatus === 'within'
-                        ? 'Within'
-                        : kcalStatus === 'below'
-                          ? 'Below'
-                          : 'Above'}{' '}
-                      {targets.kcalMin}–{targets.kcalMax}
-                    </span>
+                    {!isProvision && (
+                      <span className={`range-status ${kcalStatus}`}>
+                        {kcalStatus === 'within'
+                          ? 'Within'
+                          : kcalStatus === 'below'
+                            ? 'Below'
+                            : 'Above'}{' '}
+                        {targets.kcalMin}–{targets.kcalMax}
+                      </span>
+                    )}
                   </div>
                   <div className="nutrient-stat primary-stat">
                     <span>Protein</span>
@@ -538,14 +631,16 @@ export function FeedingPlanner({
                       {numericFormat.format(totals.protein)}
                       <small>g</small>
                     </strong>
-                    <span className={`range-status ${proteinStatus}`}>
-                      {proteinStatus === 'within'
-                        ? 'Within'
-                        : proteinStatus === 'below'
-                          ? 'Below'
-                          : 'Above'}{' '}
-                      {targets.proteinMin}–{targets.proteinMax}
-                    </span>
+                    {!isProvision && (
+                      <span className={`range-status ${proteinStatus}`}>
+                        {proteinStatus === 'within'
+                          ? 'Within'
+                          : proteinStatus === 'below'
+                            ? 'Below'
+                            : 'Above'}{' '}
+                        {targets.proteinMin}–{targets.proteinMax}
+                      </span>
+                    )}
                   </div>
                   <div className="nutrient-stat">
                     <span>Formula volume</span>
@@ -576,25 +671,33 @@ export function FeedingPlanner({
                   <h3>Documentation</h3>
                   <p className="summary-text">{summary}</p>
                   <p className="rounding-note">
-                    Summary rounds to whole numbers; range checks use full precision.
+                    {isProvision
+                      ? 'Summary rounds to whole numbers.'
+                      : 'Summary rounds to whole numbers; range checks use full precision.'}
                   </p>
                 </div>
               </div>
             ) : (
               <div className={`result-empty ${noMatch ? 'no-match' : ''}`}>
                 <h3>
-                  {unsupported
-                    ? 'Targets exceed the supported range'
-                    : noMatch
-                      ? 'No matching regimen'
-                      : 'Enter targets and select a formula'}
+                  {isProvision
+                    ? formula && rateInput
+                      ? 'Check the delivery inputs'
+                      : 'Select a formula and enter a rate'
+                    : unsupported
+                      ? 'Targets exceed the supported range'
+                      : noMatch
+                        ? 'No matching regimen'
+                        : 'Enter targets and select a formula'}
                 </h3>
                 <p>
-                  {unsupported
-                    ? 'Check the units and target values.'
-                    : noMatch
-                      ? 'No 5 mL/hr rate with whole Prosource packets meets both ranges. Change the formula, hours, or targets, or compare a custom plan.'
-                      : 'The rate, Prosource count, and daily totals appear here.'}
+                  {isProvision
+                    ? 'Daily totals update from the rate, hours, and Prosource packets. No targets required.'
+                    : unsupported
+                      ? 'Check the units and target values.'
+                      : noMatch
+                        ? 'No 5 mL/hr rate with whole Prosource packets meets both ranges. Change the formula, hours, or targets, or compare a custom plan.'
+                        : 'The rate, Prosource count, and daily totals appear here.'}
                 </p>
                 {!noMatch && (
                   <button type="button" className="text-button" onClick={example}>
@@ -629,10 +732,12 @@ export function FeedingPlanner({
                 Volume = rate × hours. Formula nutrients scale from their 1,000 mL values. Each
                 Prosource NoCarb packet adds 60 kcal and 15 g protein.
               </p>
-              <p>
-                Automatic matching uses the fewest packets that meet both ranges, then the 5 mL/hr
-                rate nearest the calorie midpoint.
-              </p>
+              {!isProvision && (
+                <p>
+                  Automatic matching uses the fewest packets that meet both ranges, then the 5 mL/hr
+                  rate nearest the calorie midpoint.
+                </p>
+              )}
               <p>
                 Review formula suitability, tolerance, and current product labels before clinical
                 use.
